@@ -1,0 +1,61 @@
+{
+  "name": "n8n-nodes-scrupp",
+  "version": "0.1.0",
+  "description": "n8n node for Scrupp — export Sales Navigator and LinkedIn searches, run Apollo searches, find decision makers, and find and verify emails.",
+  "keywords": [
+    "n8n-community-node-package",
+    "scrupp",
+    "linkedin",
+    "sales-navigator",
+    "apollo",
+    "lead-generation",
+    "email-finder",
+    "enrichment"
+  ],
+  "license": "MIT",
+  "homepage": "https://scrupp.com/docs",
+  "author": {
+    "name": "Scrupp",
+    "email": "support@scrupp.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Wism-Corp/n8n-nodes-scrupp.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "npx rimraf dist && tsc && node scripts/copy-icons.js",
+    "dev": "tsc --watch",
+    "format": "prettier nodes credentials --write",
+    "lint": "eslint nodes credentials",
+    "lintfix": "eslint nodes credentials --fix",
+    "prepublishOnly": "npm run build && npm run lint"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/ScruppApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Scrupp/Scrupp.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.32.0",
+    "eslint": "^8.57.0",
+    "eslint-plugin-n8n-nodes-base": "^1.16.3",
+    "n8n-workflow": "*",
+    "prettier": "^3.5.3",
+    "rimraf": "^5.0.5",
+    "typescript": "^5.8.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
