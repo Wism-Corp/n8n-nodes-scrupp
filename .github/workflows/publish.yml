@@ -3,6 +3,11 @@ name: Publish to npm
 # n8n requires verified community nodes to be published from GitHub Actions with
 # an npm provenance statement (mandatory since 2026-05-01), so releases go out
 # from here rather than from anyone's laptop.
+#
+# Auth is npm Trusted Publishing (OIDC): configure it once on npmjs.com →
+# n8n-nodes-scrupp → Settings → Trusted publishing → GitHub Actions,
+# Wism-Corp/n8n-nodes-scrupp, workflow publish.yml. No NPM_TOKEN secret needed;
+# provenance is attached automatically.
 
 on:
   release:
@@ -21,7 +26,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
       - run: npm ci --ignore-scripts
@@ -30,6 +35,7 @@ jobs:
 
       - run: npm run build
 
+      # Trusted publishing needs npm >= 11.5.1.
+      - run: npm install -g npm@^11.5.1
+
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
