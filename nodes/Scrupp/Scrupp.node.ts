@@ -11,6 +11,19 @@ import { NodeApiError, NodeOperationError, sleep } from 'n8n-workflow';
 
 const BASE_URL = 'https://api.scrupp.com/api/v1';
 
+/** FNV-1a, two seeds → 16 hex chars. Enough to tell request bodies apart; no Node built-ins needed. */
+function bodyDigest(text: string): string {
+	const run = (seed: number) => {
+		let h = seed >>> 0;
+		for (let i = 0; i < text.length; i++) {
+			h ^= text.charCodeAt(i);
+			h = Math.imul(h, 0x01000193) >>> 0;
+		}
+		return h.toString(16).padStart(8, '0');
+	};
+	return run(0x811c9dc5) + run(0x01000193);
+}
+
 type JobType =
 	| 'sales_navigator.search'
 	| 'linkedin.search'
@@ -312,15 +325,28 @@ export class Scrupp implements INodeType {
 					input.items = items;
 				}
 
+				// Usage tag stored on the job (Jobs API `metadata`): names the
+				// integration and the operation, nothing about the data.
+				const body = {
+					type,
+					input,
+					metadata: { source: 'n8n', integration_id: 'n8n-node', workflow_id: operation },
+				};
+
 				// An Idempotency-Key makes an n8n retry return the original job
-				// instead of starting — and paying for — a second one.
+				// instead of starting — and paying for — a second one. Execution ids
+				// restart at 1 on every n8n instance, so the key also carries the
+				// workflow id and a hash of the body: another instance (or a changed
+				// body) never collides with an old job or meets 409.
+				const digest = bodyDigest(JSON.stringify(body));
+				const workflowId = String(this.getWorkflow().id ?? 'wf');
 				const created = await request({
 					method: 'POST',
 					url: '/jobs',
 					headers: {
-						'Idempotency-Key': `n8n-${this.getExecutionId()}-${i}`,
+						'Idempotency-Key': `n8n-${workflowId}-${this.getExecutionId()}-${i}-${digest}`,
 					},
-					body: { type, input },
+					body,
 				});
 
 				const jobId = created.job_id as number;
@@ -334,11 +360,14 @@ export class Scrupp implements INodeType {
 				const startedAt = Date.now();
 				let status = 'queued';
 
+				let failure = '';
+
 				while (Date.now() - startedAt < timeoutMs) {
 					const state = await request({ method: 'GET', url: `/jobs/${jobId}` });
 					status = state.status as string;
 
 					if (status === 'succeeded' || status === 'failed') {
+						failure = typeof state.error === 'string' ? state.error : '';
 						break;
 					}
 
@@ -347,7 +376,7 @@ export class Scrupp implements INodeType {
 				}
 
 				if (status === 'failed') {
-					throw new NodeOperationError(this.getNode(), `Scrupp job ${jobId} failed`, {
+					throw new NodeOperationError(this.getNode(), failure ? `Scrupp job ${jobId} failed: ${failure}` : `Scrupp job ${jobId} failed`, {
 						itemIndex: i,
 					});
 				}

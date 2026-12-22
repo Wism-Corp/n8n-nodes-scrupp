@@ -60,3 +60,18 @@ Tested against n8n 1.x. Requires Node.js 20.15 or newer.
 ## License
 
 [MIT](LICENSE)
+
+## Testing
+
+`scripts/e2e-n8n.sh` runs the node inside a throwaway n8n (2.x, Node ≥ 24) against the
+synthetic Scrupp mock from `Wism-Corp/Scrupp` (`integrations/workflows/mock-api`). No key,
+no network:
+
+```bash
+N8N_BIN=/path/to/node_modules/.bin/n8n MOCK=/path/to/Scrupp/integrations/workflows/mock-api/server.mjs \
+  bash scripts/e2e-n8n.sh test_ok      # also: test_flaky, test_broke, test_bad
+```
+
+It checks the result items, that n8n's retries reuse one Idempotency-Key (one job, not
+three), the usage tag on the job, and that a refusal (no credits, bad key) surfaces with the
+API's own message.
